@@ -46,6 +46,11 @@ if [[ "${1:-}" == "toggle_ac_only" ]]; then
   [[ "$cur" == "true" ]] && set_cfg ac_only false || set_cfg ac_only true
   exit 0
 fi
+if [[ "${1:-}" == "toggle_schedule" ]]; then
+  ensure_config; cur=$(get_cfg schedule_enabled true)
+  [[ "$cur" == "true" ]] && set_cfg schedule_enabled false || set_cfg schedule_enabled true
+  exit 0
+fi
 
 if [[ "${1:-}" == "set_sleep_time" ]]; then
   ensure_config
@@ -105,12 +110,17 @@ echo "---"
 echo "阻止睡眠 | checked=$chk1 bash='$0' param1='toggle_enabled' terminal=false refresh=true"
 echo "仅插电时生效 | checked=$chk2 bash='$0' param1='toggle_ac_only' terminal=false refresh=true"
 echo "---"
+schedule_enabled=$(get_cfg schedule_enabled true)
+[[ "$schedule_enabled" == "true" ]] && chk3="true" || chk3="false"
 sleep_t=$(get_cfg_raw sleep_time "")
 wake_t=$(get_cfg_raw wake_time "")
 sleep_display="${sleep_t:-关闭}"
 wake_display="${wake_t:-关闭}"
-echo "定时睡眠: $sleep_display | bash='$0' param1='set_sleep_time' terminal=false refresh=true"
-echo "定时唤醒: $wake_display | bash='$0' param1='set_wake_time' terminal=false refresh=true"
+time_color=""
+[[ "$schedule_enabled" != "true" ]] && time_color=" color=#888888"
+echo "启用定时睡眠 | checked=$chk3 bash='$0' param1='toggle_schedule' terminal=false refresh=true"
+echo "睡眠时间: $sleep_display |$time_color bash='$0' param1='set_sleep_time' terminal=false refresh=true"
+echo "唤醒时间: $wake_display |$time_color bash='$0' param1='set_wake_time' terminal=false refresh=true"
 echo "---"
 echo "电源: $power_source (${battery_pct}%)"
 echo "方式: $method"

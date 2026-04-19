@@ -44,6 +44,7 @@ validate_hhmm() {
 read_config() {
   enabled="true"
   ac_only="false"
+  schedule_enabled="true"
   sleep_time=""
   wake_time=""
   if [ -f "$CONFIG_FILE" ]; then
@@ -53,6 +54,7 @@ read_config() {
       case "$k" in
         enabled) [[ "$v" == "true" || "$v" == "false" ]] && enabled="$v" ;;
         ac_only) [[ "$v" == "true" || "$v" == "false" ]] && ac_only="$v" ;;
+        schedule_enabled) [[ "$v" == "true" || "$v" == "false" ]] && schedule_enabled="$v" ;;
         sleep_time) if [ -n "$v" ] && validate_hhmm "$v"; then sleep_time="$v"; else [ -n "$v" ] && log_line "[WARN]    invalid sleep_time='$v', ignored"; fi ;;
         wake_time) if [ -n "$v" ] && validate_hhmm "$v"; then wake_time="$v"; else [ -n "$v" ] && log_line "[WARN]    invalid wake_time='$v', ignored"; fi ;;
       esac
@@ -79,6 +81,7 @@ is_lid_closed() {
 
 # Check if current time is within the scheduled sleep window
 in_sleep_window() {
+  [ "$schedule_enabled" = "true" ] || return 1
   [ -n "$sleep_time" ] && [ -n "$wake_time" ] || return 1
 
   local now_h now_m now_min s_h s_m s_min w_h w_m w_min
@@ -179,6 +182,7 @@ ensure_files
 # Migrate config: add new keys if missing
 grep -q '^sleep_time=' "$CONFIG_FILE" 2>/dev/null || echo 'sleep_time=' >> "$CONFIG_FILE"
 grep -q '^wake_time=' "$CONFIG_FILE" 2>/dev/null || echo 'wake_time=' >> "$CONFIG_FILE"
+grep -q '^schedule_enabled=' "$CONFIG_FILE" 2>/dev/null || echo 'schedule_enabled=true' >> "$CONFIG_FILE"
 
 log_line "[DAEMON]  nosleep-daemon started (pid: $$, method: disablesleep)"
 
