@@ -4,8 +4,7 @@ CONFIG_FILE="$CONFIG_DIR/config.conf"
 STATUS_FILE="$CONFIG_DIR/status.json"
 LOG_FILE="$CONFIG_DIR/nosleep.log"
 DAEMON_LABEL="com.local.nosleep"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-TIMEPICKER_JS="$SCRIPT_DIR/nosleep-timepicker.js"
+TIMEPICKER_JS="$CONFIG_DIR/timepicker.js"
 
 ensure_config() {
   [ -d "$CONFIG_DIR" ] || mkdir -p "$CONFIG_DIR"
