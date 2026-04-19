@@ -141,7 +141,7 @@ fi
 if [[ "$daemon_running" != true ]]; then
   echo "| sfimage=exclamationmark.triangle sfcolor=f0a500"
 elif [[ "$active" == "true" ]]; then
-  echo "| sfimage=sun.min"
+  echo "| sfimage=sun.max"
 else
   echo "| sfimage=moon.zzz.fill sfcolor=888888"
 fi
