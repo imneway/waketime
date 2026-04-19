@@ -46,12 +46,13 @@ ac_only=$(get_cfg ac_only false)
 daemon_running=false
 launchctl print system/$DAEMON_LABEL >/dev/null 2>&1 && daemon_running=true
 
-active=false; since=""; power_source="Unknown"; battery_pct=0
+active=false; since=""; power_source="Unknown"; battery_pct=0; method="unknown"
 if [[ -f "$STATUS_FILE" ]]; then
   active=$(grep -E '"active"' "$STATUS_FILE" | sed -E 's/.*: (true|false).*/\1/' | head -n1)
   since=$(grep -E '"since"' "$STATUS_FILE" | sed -E 's/.*: "(.*)".*/\1/' | head -n1)
   power_source=$(grep -E '"power_source"' "$STATUS_FILE" | sed -E 's/.*: "(.*)".*/\1/' | head -n1)
   battery_pct=$(grep -E '"battery_pct"' "$STATUS_FILE" | sed -E 's/.*: ([0-9]+).*/\1/' | head -n1)
+  method=$(grep -E '"method"' "$STATUS_FILE" | sed -E 's/.*: "(.*)".*/\1/' | head -n1)
 fi
 
 # Menu bar icon — SF Symbols
@@ -73,6 +74,7 @@ echo "阻止睡眠 | checked=$chk1 bash='$0' param1='toggle_enabled' terminal=fa
 echo "仅插电时生效 | checked=$chk2 bash='$0' param1='toggle_ac_only' terminal=false refresh=true"
 echo "---"
 echo "电源: $power_source (${battery_pct}%)"
+echo "方式: $method"
 
 runtime="-"
 if [[ "$active" == "true" && -n "$since" ]]; then

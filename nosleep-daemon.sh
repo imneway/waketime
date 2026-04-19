@@ -6,7 +6,6 @@ CONFIG_FILE="$CONFIG_DIR/config.conf"
 STATUS_FILE="$CONFIG_DIR/status.json"
 LOG_FILE="$CONFIG_DIR/nosleep.log"
 
-caffeinate_pid=""
 since_iso=""
 
 now_ts() { date '+%Y-%m-%d %H:%M:%S'; }
@@ -58,36 +57,36 @@ get_power_info() {
   [ -n "${battery_pct:-}" ] || battery_pct=0
 }
 
-is_pid_alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
-
-start_caffeinate() {
-  # Run caffeinate as a background process with its own process group
-  /usr/bin/caffeinate -s &
-  caffeinate_pid="$!"
-  since_iso="$(now_iso)"
+# Read current disablesleep value from system
+get_disablesleep_state() {
+  local val
+  val="$(pmset -g | grep -w SleepDisabled | awk '{print $2}' 2>/dev/null || echo "")"
+  if [ "$val" = "1" ]; then
+    echo "1"
+  else
+    echo "0"
+  fi
 }
 
-stop_caffeinate() {
-  local pid="${1:-}"
-  [ -n "$pid" ] || return 0
-  kill "$pid" 2>/dev/null || true
-  # Wait briefly for graceful exit
-  local i=0
-  while [ $i -lt 10 ] && kill -0 "$pid" 2>/dev/null; do
-    sleep 0.1
-    i=$((i+1))
-  done
-  kill -9 "$pid" 2>/dev/null || true
-  wait "$pid" 2>/dev/null || true
+# Set disablesleep, only writes if state differs
+set_disablesleep() {
+  local desired="$1"  # "1" or "0"
+  local current
+  current="$(get_disablesleep_state)"
+  if [ "$current" != "$desired" ]; then
+    pmset -a disablesleep "$desired"
+    return 0  # changed
+  fi
+  return 1  # no change
 }
 
 write_status() {
-  local active="$1" reason="$2" pid_json="$3" since_json="$4"
+  local active="$1" reason="$2" since_json="$3"
   cat > "$STATUS_FILE.tmp" <<JSON
 {
   "active": $active,
+  "method": "disablesleep",
   "reason": "$reason",
-  "pid": $pid_json,
   "since": "$since_json",
   "power_source": "$power_source",
   "battery_pct": $battery_pct
@@ -100,36 +99,31 @@ reason_text() {
   echo "master=$( [ "$1" = "true" ] && echo on || echo off ), ac_only=$( [ "$2" = "true" ] && echo on || echo off )"
 }
 
-# Cleanup on exit
+# Cleanup on exit: always restore sleep capability
 cleanup() {
-  [ -n "$caffeinate_pid" ] && stop_caffeinate "$caffeinate_pid"
+  log_line "[DAEMON]  shutting down, restoring disablesleep=0"
+  pmset -a disablesleep 0 2>/dev/null || true
+  write_status false "daemon stopped" ""
   exit 0
 }
 trap cleanup TERM INT HUP
 
 ensure_files
-log_line "[DAEMON]  nosleep-daemon started (pid: $$)"
+log_line "[DAEMON]  nosleep-daemon started (pid: $$, method: disablesleep)"
 
-# If a caffeinate is already running (e.g. from a previous daemon), adopt it
-existing=$(pgrep -x caffeinate 2>/dev/null | head -n1 || true)
-if [ -n "$existing" ]; then
-  # Kill orphaned caffeinate — we manage our own
-  kill "$existing" 2>/dev/null || true
-  sleep 0.2
+# Kill any orphaned caffeinate from previous version
+existing_caff=$(pgrep -x caffeinate 2>/dev/null | head -n1 || true)
+if [ -n "$existing_caff" ]; then
+  kill "$existing_caff" 2>/dev/null || true
+  log_line "[MIGRATE] killed orphaned caffeinate (pid: $existing_caff)"
 fi
+
+prev_should_prevent=""
 
 while true; do
   rotate_log_if_needed
   read_config
   get_power_info
-
-  # Check if our caffeinate is still alive
-  if [ -n "$caffeinate_pid" ] && ! is_pid_alive "$caffeinate_pid"; then
-    wait "$caffeinate_pid" 2>/dev/null || true
-    log_line "[CRASH]   caffeinate exited unexpectedly (pid: $caffeinate_pid) | power: $power_source"
-    caffeinate_pid=""
-    since_iso=""
-  fi
 
   should_prevent="false"
   if [ "$enabled" = "true" ] && { [ "$ac_only" = "false" ] || [ "$on_ac" = "true" ]; }; then
@@ -139,23 +133,29 @@ while true; do
   reason="$(reason_text "$enabled" "$ac_only")"
 
   if [ "$should_prevent" = "true" ]; then
-    if [ -z "$caffeinate_pid" ]; then
-      start_caffeinate
-      log_line "[START]   caffeinate started (pid: $caffeinate_pid) | power: $power_source | reason: $reason"
+    if set_disablesleep 1; then
+      since_iso="$(now_iso)"
+      log_line "[ON]      disablesleep=1 | power: $power_source | reason: $reason"
     fi
-    write_status true "$reason" "$caffeinate_pid" "$since_iso"
+    # Initialize since if not set (e.g. daemon restart while already active)
+    [ -z "$since_iso" ] && since_iso="$(now_iso)"
+    write_status true "$reason" "$since_iso"
   else
-    if [ -n "$caffeinate_pid" ] && is_pid_alive "$caffeinate_pid"; then
-      stop_caffeinate "$caffeinate_pid"
+    if set_disablesleep 0; then
       local_reason="$reason"
       if [ "$ac_only" = "true" ] && [ "$on_ac" = "false" ] && [ "$enabled" = "true" ]; then
         local_reason="ac_only=on, switched to battery"
       fi
-      log_line "[STOP]    caffeinate stopped | power: $power_source | reason: $local_reason"
+      log_line "[OFF]     disablesleep=0 | power: $power_source | reason: $local_reason"
     fi
-    caffeinate_pid=""
     since_iso=""
-    write_status false "$reason" null ""
+    write_status false "$reason" ""
+  fi
+
+  # Periodic verification: ensure system state matches intent
+  if [ "$should_prevent" = "true" ] && [ "$(get_disablesleep_state)" != "1" ]; then
+    pmset -a disablesleep 1
+    log_line "[FIX]     disablesleep was reset externally, re-applied=1"
   fi
 
   sleep 5
