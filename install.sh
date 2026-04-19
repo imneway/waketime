@@ -1,39 +1,39 @@
 #!/usr/bin/env bash
-# NoSleep installer
+# WakeTime installer
 # Usage:
-#   curl -fsSL https://raw.githubusercontent.com/IMNEWAY/NoSleep/main/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/imneway/waketime/main/install.sh | bash
 # Or clone the repo and run:
 #   bash install.sh
 set -euo pipefail
 
-REPO_OWNER="${NOSLEEP_OWNER:-IMNEWAY}"
-REPO_NAME="${NOSLEEP_REPO:-NoSleep}"
-REF="${NOSLEEP_REF:-main}"
+REPO_OWNER="${WAKETIME_OWNER:-imneway}"
+REPO_NAME="${WAKETIME_REPO:-waketime}"
+REF="${WAKETIME_REF:-main}"
 REPO_BASE="https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REF}"
 
 PLUGIN_DIR="$HOME/Library/Application Support/SwiftBar/Plugins"
-PLUGIN_FILE="$PLUGIN_DIR/nosleep.5s.sh"
-DAEMON_BIN="/usr/local/bin/nosleep-daemon.sh"
-DAEMON_PLIST="/Library/LaunchDaemons/io.github.imneway.nosleep.plist"
-CONFIG_DIR="/usr/local/etc/nosleep"
+PLUGIN_FILE="$PLUGIN_DIR/waketime.5s.sh"
+DAEMON_BIN="/usr/local/bin/waketime-daemon.sh"
+DAEMON_PLIST="/Library/LaunchDaemons/io.github.imneway.waketime.plist"
+CONFIG_DIR="/usr/local/etc/waketime"
 TIMEPICKER_JS="$CONFIG_DIR/timepicker.js"
 
-log()  { printf '\033[1;34m[nosleep]\033[0m %s\n' "$*"; }
-warn() { printf '\033[1;33m[nosleep]\033[0m %s\n' "$*" >&2; }
-die()  { printf '\033[1;31m[nosleep]\033[0m %s\n' "$*" >&2; exit 1; }
+log()  { printf '\033[1;34m[waketime]\033[0m %s\n' "$*"; }
+warn() { printf '\033[1;33m[waketime]\033[0m %s\n' "$*" >&2; }
+die()  { printf '\033[1;31m[waketime]\033[0m %s\n' "$*" >&2; exit 1; }
 
 [[ "$(uname -s)" == "Darwin" ]] || die "macOS only."
 
 # Resolve sources: prefer files next to this script (git clone case), else download
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
-if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/nosleep.5s.sh" ]]; then
+if [[ -n "$SCRIPT_DIR" && -f "$SCRIPT_DIR/waketime.5s.sh" ]]; then
   SRC_DIR="$SCRIPT_DIR"
   log "Using local source: $SRC_DIR"
 else
   SRC_DIR="$(mktemp -d)"
   trap 'rm -rf "$SRC_DIR"' EXIT
   log "Downloading release files from $REPO_BASE ..."
-  for f in nosleep.5s.sh nosleep-daemon.sh nosleep-timepicker.js io.github.imneway.nosleep.plist; do
+  for f in waketime.5s.sh waketime-daemon.sh waketime-timepicker.js io.github.imneway.waketime.plist; do
     curl -fsSL "$REPO_BASE/$f" -o "$SRC_DIR/$f" || die "Failed to download $f"
   done
 fi
@@ -51,14 +51,14 @@ fi
 # 2. User-space plugin
 log "Installing SwiftBar plugin → $PLUGIN_FILE"
 mkdir -p "$PLUGIN_DIR"
-install -m 0755 "$SRC_DIR/nosleep.5s.sh" "$PLUGIN_FILE"
+install -m 0755 "$SRC_DIR/waketime.5s.sh" "$PLUGIN_FILE"
 
 # 3. Root-owned daemon + config (requires sudo)
 log "Installing daemon and config (sudo required)..."
 sudo mkdir -p "$CONFIG_DIR"
-sudo install -m 0755 "$SRC_DIR/nosleep-daemon.sh"     "$DAEMON_BIN"
-sudo install -m 0755 "$SRC_DIR/nosleep-timepicker.js" "$TIMEPICKER_JS"
-sudo install -m 0644 "$SRC_DIR/io.github.imneway.nosleep.plist" "$DAEMON_PLIST"
+sudo install -m 0755 "$SRC_DIR/waketime-daemon.sh"     "$DAEMON_BIN"
+sudo install -m 0755 "$SRC_DIR/waketime-timepicker.js" "$TIMEPICKER_JS"
+sudo install -m 0644 "$SRC_DIR/io.github.imneway.waketime.plist" "$DAEMON_PLIST"
 sudo chown root:wheel "$DAEMON_PLIST"
 # Let the installing user own the config dir so SwiftBar (running as user) can
 # write config.conf. The daemon runs as root and can always write too.
@@ -69,17 +69,17 @@ sudo chmod 0775 "$CONFIG_DIR"
 log "Loading daemon..."
 sudo launchctl bootout system "$DAEMON_PLIST" 2>/dev/null || true
 sudo launchctl bootstrap system "$DAEMON_PLIST"
-sudo launchctl kickstart -k system/io.github.imneway.nosleep
+sudo launchctl kickstart -k system/io.github.imneway.waketime
 
 # 5. Launch SwiftBar so the plugin appears right away
 open -ga SwiftBar 2>/dev/null || true
 
 cat <<EOF
 
-$(printf '\033[1;32m✓ NoSleep installed.\033[0m')
+$(printf '\033[1;32m✓ WakeTime installed.\033[0m')
 
   • The sun icon should appear in your menu bar within ~5 s.
-  • Configure schedule via the menu; logs at $CONFIG_DIR/nosleep.log
+  • Configure schedule via the menu; logs at $CONFIG_DIR/waketime.log
   • Uninstall: see README.md
 
 EOF

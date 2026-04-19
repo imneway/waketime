@@ -3,18 +3,18 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>io.github.imneway.nosleep</string>
+  <string>io.github.imneway.waketime</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/local/bin/nosleep-daemon.sh</string>
+    <string>/usr/local/bin/waketime-daemon.sh</string>
   </array>
   <key>RunAtLoad</key>
   <true/>
   <key>KeepAlive</key>
   <true/>
   <key>StandardOutPath</key>
-  <string>/usr/local/etc/nosleep/daemon-stdout.log</string>
+  <string>/usr/local/etc/waketime/daemon-stdout.log</string>
   <key>StandardErrorPath</key>
-  <string>/usr/local/etc/nosleep/daemon-stderr.log</string>
+  <string>/usr/local/etc/waketime/daemon-stderr.log</string>
 </dict>
 </plist>

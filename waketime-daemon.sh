@@ -1,10 +1,10 @@
 #!/bin/bash
 set -u
 
-CONFIG_DIR="/usr/local/etc/nosleep"
+CONFIG_DIR="/usr/local/etc/waketime"
 CONFIG_FILE="$CONFIG_DIR/config.conf"
 STATUS_FILE="$CONFIG_DIR/status.json"
-LOG_FILE="$CONFIG_DIR/nosleep.log"
+LOG_FILE="$CONFIG_DIR/waketime.log"
 
 since_iso=""
 prev_lid_closed=""
@@ -184,7 +184,7 @@ grep -q '^sleep_time=' "$CONFIG_FILE" 2>/dev/null || echo 'sleep_time=' >> "$CON
 grep -q '^wake_time=' "$CONFIG_FILE" 2>/dev/null || echo 'wake_time=' >> "$CONFIG_FILE"
 grep -q '^schedule_enabled=' "$CONFIG_FILE" 2>/dev/null || echo 'schedule_enabled=true' >> "$CONFIG_FILE"
 
-log_line "[DAEMON]  nosleep-daemon started (pid: $$, method: disablesleep)"
+log_line "[DAEMON]  waketime-daemon started (pid: $$, method: disablesleep)"
 
 # Kill any orphaned caffeinate from previous version
 existing_caff=$(pgrep -x caffeinate 2>/dev/null | head -n1 || true)

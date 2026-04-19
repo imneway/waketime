@@ -1,4 +1,4 @@
-# NoSleep
+# WakeTime
 
 A macOS menu-bar sleep controller. Keeps your Mac awake — even with the lid
 closed — and gives you a daily auto-sleep/auto-wake schedule.
@@ -40,28 +40,19 @@ Menu bar, toggles, and schedule editor use native AppKit components inside
 ### One-liner
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/IMNEWAY/NoSleep/main/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/imneway/waketime/main/install.sh | bash
 ```
-
-### Homebrew (via a tap)
-
-```bash
-brew tap IMNEWAY/nosleep
-brew install --cask swiftbar   # if not already installed
-brew install nosleep
-sudo brew services start nosleep
-```
-
-See [`Formula/nosleep.rb`](./Formula/nosleep.rb) for the formula source; it
-belongs in a separate `homebrew-nosleep` tap repository.
 
 ### Manual
 
 ```bash
-git clone https://github.com/IMNEWAY/NoSleep.git
-cd NoSleep
+git clone https://github.com/imneway/waketime.git
+cd waketime
 bash install.sh
 ```
+
+A Homebrew tap formula template lives in [`Formula/waketime.rb`](./Formula/waketime.rb)
+for anyone who wants to package this as a brew tap later.
 
 ## Usage
 
@@ -83,7 +74,7 @@ The dropdown has three sections:
 
 ## Configuration
 
-`/usr/local/etc/nosleep/config.conf`
+`/usr/local/etc/waketime/config.conf`
 
 ```ini
 enabled=true          # master switch for sleep prevention
@@ -105,26 +96,26 @@ bash uninstall.sh
 Or manually:
 
 ```bash
-sudo launchctl bootout system /Library/LaunchDaemons/io.github.imneway.nosleep.plist
+sudo launchctl bootout system /Library/LaunchDaemons/io.github.imneway.waketime.plist
 sudo pmset -a disablesleep 0
-sudo rm -f /Library/LaunchDaemons/io.github.imneway.nosleep.plist \
-           /usr/local/bin/nosleep-daemon.sh
-rm -f "$HOME/Library/Application Support/SwiftBar/Plugins/nosleep.5s.sh"
-# Optional: sudo rm -rf /usr/local/etc/nosleep
+sudo rm -f /Library/LaunchDaemons/io.github.imneway.waketime.plist \
+           /usr/local/bin/waketime-daemon.sh
+rm -f "$HOME/Library/Application Support/SwiftBar/Plugins/waketime.5s.sh"
+# Optional: sudo rm -rf /usr/local/etc/waketime
 ```
 
 ## How it works
 
 ```
 ┌──────────────────────────────┐       ┌───────────────────────────────┐
-│ SwiftBar plugin (nosleep.5s) │──────▶│ ~/…/SwiftBar/Plugins          │
+│ SwiftBar plugin (waketime.5s) │──────▶│ ~/…/SwiftBar/Plugins          │
 │  menu, toggles, picker call  │       └───────────────────────────────┘
 └──────────┬───────────────────┘
            │ writes config.conf
            ▼
 ┌──────────────────────────────┐       ┌───────────────────────────────┐
 │ LaunchDaemon (root)          │──────▶│ pmset -a disablesleep 0/1     │
-│  nosleep-daemon.sh           │       │ pmset schedule wake <ts>      │
+│  waketime-daemon.sh           │       │ pmset schedule wake <ts>      │
 │  – reads config every 5 s    │       └───────────────────────────────┘
 │  – writes status.json + log  │
 └──────────────────────────────┘
@@ -151,10 +142,10 @@ rm -f "$HOME/Library/Application Support/SwiftBar/Plugins/nosleep.5s.sh"
 
 ```bash
 # Edit files in the repo, then redeploy:
-cp nosleep.5s.sh ~/Library/Application\ Support/SwiftBar/Plugins/
-sudo cp nosleep-daemon.sh /usr/local/bin/
-sudo cp nosleep-timepicker.js /usr/local/etc/nosleep/timepicker.js
-sudo launchctl kickstart -k system/io.github.imneway.nosleep
+cp waketime.5s.sh ~/Library/Application\ Support/SwiftBar/Plugins/
+sudo cp waketime-daemon.sh /usr/local/bin/
+sudo cp waketime-timepicker.js /usr/local/etc/waketime/timepicker.js
+sudo launchctl kickstart -k system/io.github.imneway.waketime
 ```
 
 ## Changelog
