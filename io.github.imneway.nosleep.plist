@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>Label</key>
-  <string>com.local.nosleep</string>
+  <string>io.github.imneway.nosleep</string>
   <key>ProgramArguments</key>
   <array>
     <string>/usr/local/bin/nosleep-daemon.sh</string>

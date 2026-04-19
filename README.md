@@ -1,135 +1,171 @@
-# NoSleep for MBP (OpenClaw 可复用安装包)
+# NoSleep
 
-这个包用于在 macOS 上实现"防休眠守护 + SwiftBar 菜单栏开关"。
+A macOS menu-bar sleep controller. Keeps your Mac awake — even with the lid
+closed — and gives you a daily auto-sleep/auto-wake schedule.
 
-## 功能
+Uses `pmset -a disablesleep` under the hood (not `caffeinate`), so it blocks
+clamshell sleep, idle sleep, and display-off sleep uniformly. A tiny
+LaunchDaemon watches and restores the setting if anything else clobbers it,
+and it automatically restores sleep capability on exit — so you can never
+accidentally leave your Mac in a state where it refuses to sleep.
 
-- root 级 LaunchDaemon 通过 `pmset -a disablesleep` 管理系统睡眠
-- **阻止所有睡眠**，包括合盖 (Clamshell Sleep)、空闲睡眠等
-- 菜单栏主图标（SF Symbols）
-  - 运行中：`cup.and.saucer.fill`
-  - 未运行：`moon.zzz.fill`
-  - 异常：`exclamationmark.triangle`
-- 两个开关（原生小勾）
-  - 阻止睡眠（主开关）
-  - 仅插电时生效（可选）
-- 状态文件 + 日志（便于排障）
-- 支持开机自动启动
-- Daemon 退出时自动恢复睡眠能力（安全保障）
+Menu bar, toggles, and schedule editor use native AppKit components inside
+[SwiftBar](https://swiftbar.app).
 
-## 原理
+---
 
-与旧版 `caffeinate -s`（只能防空闲睡眠）不同，本版使用 `pmset -a disablesleep 1` 写入系统级电源设置，可阻止包括合盖在内的所有睡眠。Daemon 每 5 秒检查一次，确保设置未被外部重置。
+## Features
 
-## 目录结构
+- **Clamshell-safe**: blocks lid-close sleep, not just idle sleep.
+- **Menu-bar controls**
+  - Prevent Sleep (master)
+  - Only When On AC (optional)
+  - Scheduled Sleep (auto-sleep at time X, auto-wake at time Y)
+- **Native time picker** (NSDatePicker) in a translucent popover — i18n auto
+  switches between English and 简体中文 based on system language.
+- **Auto-wake via `pmset schedule wake`** — your Mac actually wakes itself up,
+  it's not just "stay awake".
+- **Safe by design**: daemon restores `disablesleep=0` on stop, verifies state
+  every 5 s, never touches your user settings.
+- **Observable**: `status.json` for current state, rotating log at 1 MB.
 
-- `install_nosleep.sh`：一键安装（含 SwiftBar 安装）
-- `nosleep-daemon.sh`：核心守护脚本
-- `com.local.nosleep.plist`：LaunchDaemon 配置
-- `nosleep.5s.sh`：SwiftBar 插件（5 秒刷新）
+## Requirements
 
-## 适用环境
+- macOS 11 Big Sur or newer (for SF Symbols + SwiftBar)
+- [SwiftBar](https://swiftbar.app) (installer can fetch it via Homebrew)
+- Administrator privileges for the LaunchDaemon
 
-- macOS (Apple Silicon / Intel)
-- 建议已安装 Homebrew（脚本会自动尝试安装 SwiftBar）
-- 需要管理员权限（sudo）
-- 兼容充电管理软件（AlDente 等）：不影响 AC/Battery 电源检测
+## Install
 
-## 安装步骤（推荐）
-
-在本目录执行：
+### One-liner
 
 ```bash
-bash ./install_nosleep.sh
+curl -fsSL https://raw.githubusercontent.com/IMNEWAY/NoSleep/main/install.sh | bash
 ```
 
-脚本会自动完成：
+### Homebrew (via a tap)
 
-1. 安装 SwiftBar（若未安装）
-2. 安装 SwiftBar 插件到：
-   - `~/Library/Application Support/SwiftBar/Plugins/nosleep.5s.sh`
-3. 安装系统守护文件：
-   - `/usr/local/bin/nosleep-daemon.sh`
-   - `/Library/LaunchDaemons/com.local.nosleep.plist`
-4. 初始化配置与日志目录：
-   - `/usr/local/etc/nosleep/`
-5. 启动并验证 LaunchDaemon
+```bash
+brew tap IMNEWAY/nosleep
+brew install --cask swiftbar   # if not already installed
+brew install nosleep
+sudo brew services start nosleep
+```
 
-## 安装后文件路径
+See [`Formula/nosleep.rb`](./Formula/nosleep.rb) for the formula source; it
+belongs in a separate `homebrew-nosleep` tap repository.
 
-- 守护脚本：`/usr/local/bin/nosleep-daemon.sh`
-- Daemon plist：`/Library/LaunchDaemons/com.local.nosleep.plist`
-- 配置文件：`/usr/local/etc/nosleep/config.conf`
-- 状态文件：`/usr/local/etc/nosleep/status.json`
-- 日志文件：`/usr/local/etc/nosleep/nosleep.log`
-- SwiftBar 插件：`~/Library/Application Support/SwiftBar/Plugins/nosleep.5s.sh`
+### Manual
 
-## 配置说明
+```bash
+git clone https://github.com/IMNEWAY/NoSleep.git
+cd NoSleep
+bash install.sh
+```
+
+## Usage
+
+Once installed, a sun icon (`sun.max`) appears in the menu bar:
+
+| Icon | Meaning |
+| --- | --- |
+| `sun.max` (yellow) | Sleep prevention is active |
+| `moon.zzz.fill` (grey) | Daemon running, prevention off |
+| `exclamationmark.triangle` | Daemon not running |
+
+The dropdown has three sections:
+
+1. **Prevent Sleep** / **Only When On AC** — master toggles.
+2. **Scheduled Sleep** — optional auto-sleep window. Click *Sleep At* /
+   *Wake At* to pick a time; the checkbox in the popover disables just that
+   field without touching the master schedule switch.
+3. **Power / Method / Active for** — live status (read-only).
+
+## Configuration
 
 `/usr/local/etc/nosleep/config.conf`
 
 ```ini
-enabled=true
-ac_only=false
+enabled=true          # master switch for sleep prevention
+ac_only=false         # if true, only prevent sleep while on AC
+schedule_enabled=true # master switch for the schedule
+sleep_time=01:00      # daily auto-sleep; empty = off
+wake_time=07:00       # daily auto-wake; empty = off
 ```
 
-- `enabled=true`：启用防休眠
-- `ac_only=true`：仅在插电时防休眠（拔电自动恢复睡眠）
+The daemon re-reads this file every 5 seconds, so edits take effect almost
+immediately — no restart needed.
 
-## 运行逻辑（核心）
-
-每 5 秒循环：
-
-1. 读取配置
-2. 检测电源状态（AC/Battery）
-3. 判定是否应防休眠：
-   - `should_prevent = enabled AND (!ac_only OR on_ac)`
-4. 与当前 `disablesleep` 系统状态对比，不一致时写入
-5. 周期性验证：即使状态"应该一致"，也检查是否被外部重置
-6. 写入 `status.json`
-7. 记录日志（超过 1MB 自动轮转，保留最近 500 行）
-
-## 安全机制
-
-- **Daemon 退出时自动 `disablesleep 0`**：防止卸载/崩溃后系统永远不睡眠
-- **外部重置检测**：每 5 秒检查系统状态，被其他程序/更新重置后自动修复
-- **状态文件原子写入**：先写 `.tmp` 再 `mv`，防止读到半写状态
-
-## 验证命令
+## Uninstall
 
 ```bash
-sudo launchctl print system/com.local.nosleep | sed -n '1,80p'
-pmset -g | grep disablesleep
-cat /usr/local/etc/nosleep/status.json
-tail -n 50 /usr/local/etc/nosleep/nosleep.log
+bash uninstall.sh
 ```
 
-## 常见操作
-
-### 重启服务
+Or manually:
 
 ```bash
-sudo launchctl kickstart -k system/com.local.nosleep
-```
-
-### 停止服务
-
-```bash
-sudo launchctl bootout system /Library/LaunchDaemons/com.local.nosleep.plist
-```
-
-### 卸载
-
-```bash
-sudo launchctl bootout system /Library/LaunchDaemons/com.local.nosleep.plist || true
-sudo rm -f /Library/LaunchDaemons/com.local.nosleep.plist
-sudo rm -f /usr/local/bin/nosleep-daemon.sh
-# 可选：保留日志；若要彻底删除再执行：
-# sudo rm -rf /usr/local/etc/nosleep
+sudo launchctl bootout system /Library/LaunchDaemons/io.github.imneway.nosleep.plist
+sudo pmset -a disablesleep 0
+sudo rm -f /Library/LaunchDaemons/io.github.imneway.nosleep.plist \
+           /usr/local/bin/nosleep-daemon.sh
 rm -f "$HOME/Library/Application Support/SwiftBar/Plugins/nosleep.5s.sh"
+# Optional: sudo rm -rf /usr/local/etc/nosleep
 ```
 
-## 版本历史
+## How it works
 
-- **v2.0** (2026-02-17): 改用 `disablesleep` 方案，阻止合盖睡眠
-- **v1.0** (2026-02-13): 初版，使用 `caffeinate -s` 方案
+```
+┌──────────────────────────────┐       ┌───────────────────────────────┐
+│ SwiftBar plugin (nosleep.5s) │──────▶│ ~/…/SwiftBar/Plugins          │
+│  menu, toggles, picker call  │       └───────────────────────────────┘
+└──────────┬───────────────────┘
+           │ writes config.conf
+           ▼
+┌──────────────────────────────┐       ┌───────────────────────────────┐
+│ LaunchDaemon (root)          │──────▶│ pmset -a disablesleep 0/1     │
+│  nosleep-daemon.sh           │       │ pmset schedule wake <ts>      │
+│  – reads config every 5 s    │       └───────────────────────────────┘
+│  – writes status.json + log  │
+└──────────────────────────────┘
+```
+
+- The plugin is a 5-second-refresh shell script that renders the menu from
+  `status.json` and writes user intent to `config.conf`.
+- The daemon owns the system state. It diffs `config.conf` against the
+  current `pmset` state and reconciles every tick.
+- Scheduled sleep uses `pmset sleepnow` (enter sleep) paired with
+  `pmset schedule wake` (scheduled wake) — exact second, confirmed by macOS.
+
+## Security notes for re-distributors
+
+- The daemon runs as **root** (`pmset -a` requires it). It does exactly two
+  system writes: `pmset -a disablesleep 0/1` and `pmset schedule wake …`.
+  No network, no arbitrary exec.
+- `config.conf` is user-writable (group `admin` on most Macs). The daemon
+  validates `HH:MM` format before acting and ignores unknown keys.
+- The installer is the only part that requires `sudo`. Review it before piping
+  to `bash`.
+
+## Development
+
+```bash
+# Edit files in the repo, then redeploy:
+cp nosleep.5s.sh ~/Library/Application\ Support/SwiftBar/Plugins/
+sudo cp nosleep-daemon.sh /usr/local/bin/
+sudo cp nosleep-timepicker.js /usr/local/etc/nosleep/timepicker.js
+sudo launchctl kickstart -k system/io.github.imneway.nosleep
+```
+
+## Changelog
+
+- **v2.5** — Popover-style time picker (NSVisualEffectView), English + 简体中文.
+- **v2.4** — Native `NSDatePicker` replacing the 49-item list.
+- **v2.2 – v2.3** — Scheduled sleep toggle, submenu pickers.
+- **v2.1** — Auto sleep/wake schedule.
+- **v2.0** — Switched from `caffeinate` to `pmset -a disablesleep`.
+- **v1.0** — Initial `caffeinate` version.
+
+## License
+
+MIT — see [LICENSE](./LICENSE).

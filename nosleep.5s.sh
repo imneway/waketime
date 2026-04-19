@@ -3,7 +3,7 @@ CONFIG_DIR="/usr/local/etc/nosleep"
 CONFIG_FILE="$CONFIG_DIR/config.conf"
 STATUS_FILE="$CONFIG_DIR/status.json"
 LOG_FILE="$CONFIG_DIR/nosleep.log"
-DAEMON_LABEL="com.local.nosleep"
+DAEMON_LABEL="io.github.imneway.nosleep"
 TIMEPICKER_JS="$CONFIG_DIR/timepicker.js"
 
 ensure_config() {
