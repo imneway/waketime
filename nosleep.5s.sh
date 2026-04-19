@@ -34,7 +34,11 @@ get_cfg_raw() {
   echo "${v:-$def}"
 }
 
-TIMES='{"关闭","0:00","0:30","1:00","1:30","2:00","2:30","3:00","3:30","4:00","4:30","5:00","5:30","6:00","6:30","7:00","7:30","8:00","8:30","9:00","9:30","10:00","10:30","11:00","11:30","12:00","12:30","13:00","13:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30","18:00","18:30","19:00","19:30","20:00","20:30","21:00","21:30","22:00","22:30","23:00","23:30"}'
+# Build the 48 half-hour slots once; reused for both pickers
+TIME_SLOTS=()
+for h in $(seq 0 23); do
+  TIME_SLOTS+=("${h}:00" "${h}:30")
+done
 
 if [[ "${1:-}" == "toggle_enabled" ]]; then
   ensure_config; cur=$(get_cfg enabled true)
@@ -54,25 +58,17 @@ fi
 
 if [[ "${1:-}" == "set_sleep_time" ]]; then
   ensure_config
-  cur=$(get_cfg_raw sleep_time "")
-  def="${cur:-关闭}"
-  result=$(osascript -e "choose from list $TIMES with title \"自动睡眠时间\" default items {\"$def\"}" 2>/dev/null)
-  if [[ -n "$result" && "$result" != "false" ]]; then
-    [[ "$result" == "关闭" ]] && result=""
-    set_cfg sleep_time "$result"
-  fi
+  val="${2:-}"
+  [[ "$val" == "关闭" ]] && val=""
+  set_cfg sleep_time "$val"
   exit 0
 fi
 
 if [[ "${1:-}" == "set_wake_time" ]]; then
   ensure_config
-  cur=$(get_cfg_raw wake_time "")
-  def="${cur:-关闭}"
-  result=$(osascript -e "choose from list $TIMES with title \"自动唤醒时间\" default items {\"$def\"}" 2>/dev/null)
-  if [[ -n "$result" && "$result" != "false" ]]; then
-    [[ "$result" == "关闭" ]] && result=""
-    set_cfg wake_time "$result"
-  fi
+  val="${2:-}"
+  [[ "$val" == "关闭" ]] && val=""
+  set_cfg wake_time "$val"
   exit 0
 fi
 
@@ -119,8 +115,28 @@ wake_display="${wake_t:-关闭}"
 time_color=""
 [[ "$schedule_enabled" != "true" ]] && time_color=" color=#888888"
 echo "启用定时睡眠 | checked=$chk3 bash='$0' param1='toggle_schedule' terminal=false refresh=true"
-echo "睡眠时间: $sleep_display |$time_color bash='$0' param1='set_sleep_time' terminal=false refresh=true"
-echo "唤醒时间: $wake_display |$time_color bash='$0' param1='set_wake_time' terminal=false refresh=true"
+
+# Emit a time picker: header line + nested submenu with 关闭 + 48 half-hour slots
+emit_time_picker() {
+  local label="$1" action="$2" current="$3" display="$4"
+  if [[ -n "$time_color" ]]; then
+    echo "${label}: ${display} |${time_color}"
+  else
+    echo "${label}: ${display}"
+  fi
+  local off_chk="false"
+  [[ -z "$current" ]] && off_chk="true"
+  echo "--关闭 | checked=$off_chk bash='$0' param1='$action' param2='' terminal=false refresh=true"
+  echo "-----"
+  for t in "${TIME_SLOTS[@]}"; do
+    local chk="false"
+    [[ "$t" == "$current" ]] && chk="true"
+    echo "--$t | checked=$chk bash='$0' param1='$action' param2='$t' terminal=false refresh=true"
+  done
+}
+
+emit_time_picker "睡眠时间" "set_sleep_time" "$sleep_t" "$sleep_display"
+emit_time_picker "唤醒时间" "set_wake_time" "$wake_t" "$wake_display"
 echo "---"
 echo "电源: $power_source (${battery_pct}%)"
 echo "方式: $method"
