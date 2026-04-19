@@ -28,6 +28,14 @@ set_cfg() {
   fi
 }
 
+get_cfg_raw() {
+  local key="$1" def="$2" v
+  v=$(grep -E "^${key}=" "$CONFIG_FILE" 2>/dev/null | head -n1 | cut -d= -f2 | tr -d '[:space:]')
+  echo "${v:-$def}"
+}
+
+TIMES='{"关闭","0:00","0:30","1:00","1:30","2:00","2:30","3:00","3:30","4:00","4:30","5:00","5:30","6:00","6:30","7:00","7:30","8:00","8:30","9:00","9:30","10:00","10:30","11:00","11:30","12:00","12:30","13:00","13:30","14:00","14:30","15:00","15:30","16:00","16:30","17:00","17:30","18:00","18:30","19:00","19:30","20:00","20:30","21:00","21:30","22:00","22:30","23:00","23:30"}'
+
 if [[ "${1:-}" == "toggle_enabled" ]]; then
   ensure_config; cur=$(get_cfg enabled true)
   [[ "$cur" == "true" ]] && set_cfg enabled false || set_cfg enabled true
@@ -36,6 +44,30 @@ fi
 if [[ "${1:-}" == "toggle_ac_only" ]]; then
   ensure_config; cur=$(get_cfg ac_only false)
   [[ "$cur" == "true" ]] && set_cfg ac_only false || set_cfg ac_only true
+  exit 0
+fi
+
+if [[ "${1:-}" == "set_sleep_time" ]]; then
+  ensure_config
+  cur=$(get_cfg_raw sleep_time "")
+  def="${cur:-关闭}"
+  result=$(osascript -e "choose from list $TIMES with title \"自动睡眠时间\" default items {\"$def\"}" 2>/dev/null)
+  if [[ -n "$result" && "$result" != "false" ]]; then
+    [[ "$result" == "关闭" ]] && result=""
+    set_cfg sleep_time "$result"
+  fi
+  exit 0
+fi
+
+if [[ "${1:-}" == "set_wake_time" ]]; then
+  ensure_config
+  cur=$(get_cfg_raw wake_time "")
+  def="${cur:-关闭}"
+  result=$(osascript -e "choose from list $TIMES with title \"自动唤醒时间\" default items {\"$def\"}" 2>/dev/null)
+  if [[ -n "$result" && "$result" != "false" ]]; then
+    [[ "$result" == "关闭" ]] && result=""
+    set_cfg wake_time "$result"
+  fi
   exit 0
 fi
 
@@ -72,6 +104,13 @@ echo "---"
 
 echo "阻止睡眠 | checked=$chk1 bash='$0' param1='toggle_enabled' terminal=false refresh=true"
 echo "仅插电时生效 | checked=$chk2 bash='$0' param1='toggle_ac_only' terminal=false refresh=true"
+echo "---"
+sleep_t=$(get_cfg_raw sleep_time "")
+wake_t=$(get_cfg_raw wake_time "")
+sleep_display="${sleep_t:-关闭}"
+wake_display="${wake_t:-关闭}"
+echo "定时睡眠: $sleep_display | bash='$0' param1='set_sleep_time' terminal=false refresh=true"
+echo "定时唤醒: $wake_display | bash='$0' param1='set_wake_time' terminal=false refresh=true"
 echo "---"
 echo "电源: $power_source (${battery_pct}%)"
 echo "方式: $method"
