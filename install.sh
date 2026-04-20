@@ -55,15 +55,27 @@ install -m 0755 "$SRC_DIR/waketime.5s.sh" "$PLUGIN_FILE"
 
 # 3. Root-owned daemon + config (requires sudo)
 log "Installing daemon and config (sudo required)..."
+INSTALL_USER="$(id -un)"
 sudo mkdir -p "$CONFIG_DIR"
 sudo install -m 0755 "$SRC_DIR/waketime-daemon.sh"     "$DAEMON_BIN"
 sudo install -m 0755 "$SRC_DIR/waketime-timepicker.js" "$TIMEPICKER_JS"
 sudo install -m 0644 "$SRC_DIR/io.github.imneway.waketime.plist" "$DAEMON_PLIST"
 sudo chown root:wheel "$DAEMON_PLIST"
+
 # Let the installing user own the config dir so SwiftBar (running as user) can
-# write config.conf. The daemon runs as root and can always write too.
-sudo chown -R "$USER":admin "$CONFIG_DIR"
-sudo chmod 0775 "$CONFIG_DIR"
+# write config.conf. The daemon runs as root and writes status.json itself.
+# Order: chown LAST so it isn't undone by prior `sudo install` creating files
+# as root inside the dir.
+sudo chown -R "$INSTALL_USER":admin "$CONFIG_DIR"
+sudo chmod 0755 "$CONFIG_DIR"
+# Seed an empty config.conf owned by the user if missing (daemon would
+# otherwise create it as root on first run, locking the user out).
+if [[ ! -f "$CONFIG_DIR/config.conf" ]]; then
+  printf 'enabled=true\nac_only=false\nschedule_enabled=true\n' | \
+    sudo -u "$INSTALL_USER" tee "$CONFIG_DIR/config.conf" >/dev/null
+fi
+# Keep timepicker.js root-owned but world-readable (it's executable script)
+sudo chmod 0755 "$TIMEPICKER_JS"
 
 # 4. (Re)load the LaunchDaemon
 log "Loading daemon..."
