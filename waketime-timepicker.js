@@ -1,7 +1,6 @@
 #!/usr/bin/env osascript -l JavaScript
 ObjC.import('AppKit');
 ObjC.import('Foundation');
-ObjC.import('stdlib');
 
 function hasClass(name) {
   return !$.NSClassFromString(name).isNil;
@@ -165,10 +164,6 @@ function run(argv) {
   app.activateIgnoringOtherApps(true);
   const code = app.runModalForWindow(win);
   win.orderOut(null);
-
-  // Diagnostic log so we can debug save/no-save from the plugin side
-  $.system('echo "[$(date +%H:%M:%S)] code=' + code +
-           ' state=' + checkbox.state + '" >> /tmp/waketime-picker.log');
 
   if (Number(code) === 1) {
     if (Number(checkbox.state) === 0) return 'OFF';
