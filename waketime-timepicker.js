@@ -37,6 +37,20 @@ function run(argv) {
   }
   const controller = $._TPController.alloc.init;
 
+  // Borderless windows can't become key by default, which blocks text-field
+  // editing. Override canBecomeKeyWindow on a subclass so the picker accepts
+  // typed input as well as stepper clicks.
+  if (!hasClass('_TPWindow')) {
+    ObjC.registerSubclass({
+      name: '_TPWindow',
+      superclass: 'NSWindow',
+      methods: {
+        canBecomeKeyWindow: { types: ['bool', []],
+          implementation: function () { return true; } },
+      },
+    });
+  }
+
   // Rounded popover body (no triangle)
   const rectW = 300;
   const rectH = 120;
@@ -65,7 +79,7 @@ function run(argv) {
   const oy = vis.origin.y + vis.size.height - winH - 4;
 
   // Borderless transparent window with system shadow
-  const win = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(
+  const win = $._TPWindow.alloc.initWithContentRectStyleMaskBackingDefer(
     $.NSMakeRect(0, 0, winW, winH),
     0, 2, false
   );
@@ -135,7 +149,9 @@ function run(argv) {
   btnOK.action = 'okClicked:';
   cv.addSubview(btnOK);
 
+  win.initialFirstResponder = picker;
   win.makeKeyAndOrderFront(null);
+  win.makeFirstResponder(picker);
   $.NSApp.activateIgnoringOtherApps(true);
   const code = $.NSApp.runModalForWindow(win);
   win.close();
