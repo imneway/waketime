@@ -7,6 +7,12 @@ function hasClass(name) {
 }
 
 function run(argv) {
+  // osascript launches with Prohibited activation policy — it can't take
+  // keyboard focus. Accessory (1) lets us become the key app without showing
+  // in the Dock, so typed input reaches the date picker.
+  const app = $.NSApplication.sharedApplication;
+  app.setActivationPolicy(1);
+
   const defaultHHMM = argv[0] || '01:00';
   const titleText = argv[1] || 'Auto Sleep Time';
   const enabledInit = argv[2] !== 'false';
