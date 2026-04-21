@@ -1,6 +1,7 @@
 #!/usr/bin/env osascript -l JavaScript
 ObjC.import('AppKit');
 ObjC.import('Foundation');
+ObjC.import('stdlib');
 
 function hasClass(name) {
   return !$.NSClassFromString(name).isNil;
@@ -15,7 +16,10 @@ function run(argv) {
 
   const defaultHHMM = argv[0] || '01:00';
   const titleText = argv[1] || 'Auto Sleep Time';
-  const enabledInit = argv[2] !== 'false';
+  // Always default the checkbox to checked — the user opens the picker when
+  // they intend to set a time. The `enabled` arg is still honored for the
+  // initial picker value (config value vs. placeholder), but not the state.
+  const enabledInit = true;
   const checkboxLabel = argv.length > 3 && argv[3] ? argv[3] : 'Enable schedule';
 
   const langId = ObjC.unwrap($.NSLocale.currentLocale.localeIdentifier) || '';
@@ -158,15 +162,20 @@ function run(argv) {
   win.initialFirstResponder = picker;
   win.makeKeyAndOrderFront(null);
   win.makeFirstResponder(picker);
-  $.NSApp.activateIgnoringOtherApps(true);
-  const code = $.NSApp.runModalForWindow(win);
-  win.close();
+  app.activateIgnoringOtherApps(true);
+  const code = app.runModalForWindow(win);
+  win.orderOut(null);
 
-  if (code === 1) {
-    if (checkbox.state === 0) return 'OFF';
+  // Diagnostic log so we can debug save/no-save from the plugin side
+  $.system('echo "[$(date +%H:%M:%S)] code=' + code +
+           ' state=' + checkbox.state + '" >> /tmp/waketime-picker.log');
+
+  if (Number(code) === 1) {
+    if (Number(checkbox.state) === 0) return 'OFF';
     const fmt = $.NSDateFormatter.alloc.init;
     fmt.dateFormat = 'H:mm';
-    return ObjC.unwrap(fmt.stringFromDate(picker.dateValue));
+    const s = fmt.stringFromDate(picker.dateValue);
+    return ObjC.unwrap(s) || String(s);
   }
   return '';
 }
